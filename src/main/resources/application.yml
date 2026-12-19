@@ -1,0 +1,36 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: grocerly
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_OAUTH_CLIENT_ID:placeholder-google-client-id}
+            client-secret: ${GOOGLE_OAUTH_CLIENT_SECRET:placeholder-google-client-secret}
+            scope:
+              - openid
+              - email
+              - profile
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+grocerly:
+  jwt:
+    secret: ${JWT_SIGNING_SECRET:change-me-in-prod-at-least-32-bytes-long-secret-key}
+    cookie-name: GROCERLY_SESSION
+    cookie-secure: ${JWT_COOKIE_SECURE:true}
+    expiration-days: 30
+  firestore:
+    project-id: ${GOOGLE_CLOUD_PROJECT:grocerly-local}
+    emulator-host: ${FIRESTORE_EMULATOR_HOST:}

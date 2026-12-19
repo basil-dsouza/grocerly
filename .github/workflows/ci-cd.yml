@@ -1,0 +1,142 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  JAVA_VERSION: '25'
+  NODE_VERSION: '24'
+  FIRESTORE_EMULATOR_HOST: '127.0.0.1:8085'
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: 'maven'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build React PWA into Spring Boot static/
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Verify no dev routes leaked into production bundle
+        run: |
+          if grep -rq "/api/dev" src/main/resources/static/; then
+            echo "ERROR: /api/dev found in production static bundle!"
+            exit 1
+          fi
+
+      - name: Start Firestore Emulator (Docker)
+        run: |
+          docker run -d --name firestore-emulator -p 8085:8085 \
+            mtlynch/firestore-emulator:latest \
+            --host-port=0.0.0.0:8085 || \
+          docker run -d --name firestore-emulator -p 8085:8085 \
+            gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud beta emulators firestore start --host-port=0.0.0.0:8085
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8085 >/dev/null 2>&1; then
+              echo "Firestore emulator ready"
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Run Modulith verify + Cucumber BDD tests & package fat JAR
+        run: mvn -B package
+
+      - name: Install Playwright browsers & run E2E tests
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          java -jar ../target/grocerly.jar --spring.profiles.active=local &
+          APP_PID=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8080/actuator/health >/dev/null 2>&1; then
+              echo "Backend ready"
+              break
+            fi
+            sleep 1
+          done
+          npm run dev -- --port 5173 --strictPort &
+          VITE_PID=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5173 >/dev/null 2>&1; then
+              echo "Vite dev server ready"
+              break
+            fi
+            sleep 1
+          done
+          npx playwright test
+          kill $VITE_PID $APP_PID
+
+      - name: Upload deployable JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: grocerly-jar
+          path: |
+            target/grocerly.jar
+            src/main/appengine/app.yaml
+
+  deploy:
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Download JAR artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: grocerly-jar
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        if: ${{ secrets.GCP_PROJECT_ID != '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Append runtime env_variables to app.yaml
+        if: ${{ secrets.GCP_PROJECT_ID != '' }}
+        run: |
+          cat >> app.yaml <<EOF
+          env_variables:
+            GOOGLE_CLOUD_PROJECT: "${{ secrets.GCP_PROJECT_ID }}"
+            GOOGLE_OAUTH_CLIENT_ID: "${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}"
+            GOOGLE_OAUTH_CLIENT_SECRET: "${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}"
+            JWT_SIGNING_SECRET: "${{ secrets.JWT_SIGNING_SECRET }}"
+            JWT_COOKIE_SECURE: "true"
+          EOF
+
+      - name: Deploy to App Engine Standard (F2)
+        if: ${{ secrets.GCP_PROJECT_ID != '' }}
+        uses: google-github-actions/deploy-appengine@v2
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+          deliverables: app.yaml
+          promote: true
+      # Reminder: Configure a GCP Artifact Registry cleanup policy to retain only
+      # the latest 2-3 images (see docs/human-actions.md section 4).

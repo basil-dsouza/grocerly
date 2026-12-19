@@ -1,0 +1,11 @@
+grocerly:
+  jwt:
+    secret: local-dev-only-jwt-secret-key-at-least-32-bytes-long
+    cookie-secure: false
+  firestore:
+    project-id: grocerly-local
+    emulator-host: ${FIRESTORE_EMULATOR_HOST:127.0.0.1:8085}
+
+logging:
+  level:
+    com.grocerly: DEBUG

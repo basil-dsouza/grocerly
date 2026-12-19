@@ -1,0 +1,17 @@
+# Google App Engine Standard — Always-Free Tier Optimized
+# F2 consumes 28 free daily F1 hours at 2x rate = 14 free wall-clock hours/day
+runtime: java25
+instance_class: F2
+
+automatic_scaling:
+  min_instances: 0
+  max_instances: 1
+
+entrypoint: java -Xmx512m -XX:+UseSerialGC -jar grocerly.jar
+
+# Required environment variables (injected at deploy time by GitHub Actions — never commit secrets):
+#   GOOGLE_CLOUD_PROJECT
+#   GOOGLE_OAUTH_CLIENT_ID
+#   GOOGLE_OAUTH_CLIENT_SECRET
+#   JWT_SIGNING_SECRET
+#   JWT_COOKIE_SECURE=true
