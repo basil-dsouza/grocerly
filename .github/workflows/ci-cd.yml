@@ -49,9 +49,6 @@ jobs:
       - name: Start Firestore Emulator (Docker)
         run: |
           docker run -d --name firestore-emulator -p 8085:8085 \
-            mtlynch/firestore-emulator:latest \
-            --host-port=0.0.0.0:8085 || \
-          docker run -d --name firestore-emulator -p 8085:8085 \
             gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
             gcloud beta emulators firestore start --host-port=0.0.0.0:8085
           for i in $(seq 1 30); do
@@ -90,13 +87,17 @@ jobs:
           npx playwright test
           kill $VITE_PID $APP_PID
 
+      - name: Stage flat deploy directory
+        run: |
+          mkdir -p deploy
+          cp target/grocerly.jar deploy/grocerly.jar
+          cp src/main/appengine/app.yaml deploy/app.yaml
+
       - name: Upload deployable JAR artifact
         uses: actions/upload-artifact@v4
         with:
           name: grocerly-jar
-          path: |
-            target/grocerly.jar
-            src/main/appengine/app.yaml
+          path: deploy/
 
   deploy:
     needs: build-and-test
@@ -111,6 +112,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: grocerly-jar
+          path: deploy
 
       - name: Authenticate to Google Cloud (Workload Identity Federation)
         if: ${{ secrets.GCP_PROJECT_ID != '' }}
@@ -121,22 +123,32 @@ jobs:
 
       - name: Append runtime env_variables to app.yaml
         if: ${{ secrets.GCP_PROJECT_ID != '' }}
+        env:
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          JWT_SIGNING_SECRET: ${{ secrets.JWT_SIGNING_SECRET }}
         run: |
-          cat >> app.yaml <<EOF
-          env_variables:
-            GOOGLE_CLOUD_PROJECT: "${{ secrets.GCP_PROJECT_ID }}"
-            GOOGLE_OAUTH_CLIENT_ID: "${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}"
-            GOOGLE_OAUTH_CLIENT_SECRET: "${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}"
-            JWT_SIGNING_SECRET: "${{ secrets.JWT_SIGNING_SECRET }}"
-            JWT_COOKIE_SECURE: "true"
-          EOF
+          python3 - <<'PY'
+          import json, os
+          lines = [
+              "",
+              "env_variables:",
+              f"  GOOGLE_OAUTH_CLIENT_ID: {json.dumps(os.environ['GOOGLE_OAUTH_CLIENT_ID'])}",
+              f"  GOOGLE_OAUTH_CLIENT_SECRET: {json.dumps(os.environ['GOOGLE_OAUTH_CLIENT_SECRET'])}",
+              f"  JWT_SIGNING_SECRET: {json.dumps(os.environ['JWT_SIGNING_SECRET'])}",
+              '  JWT_COOKIE_SECURE: "true"',
+              "",
+          ]
+          with open("deploy/app.yaml", "a", encoding="utf-8") as f:
+              f.write("\n".join(lines))
+          PY
 
       - name: Deploy to App Engine Standard (F2)
         if: ${{ secrets.GCP_PROJECT_ID != '' }}
         uses: google-github-actions/deploy-appengine@v2
         with:
           project_id: ${{ secrets.GCP_PROJECT_ID }}
-          deliverables: app.yaml
+          deliverables: deploy/app.yaml
           promote: true
       # Reminder: Configure a GCP Artifact Registry cleanup policy to retain only
       # the latest 2-3 images (see docs/human-actions.md section 4).

@@ -6,7 +6,7 @@ Everything inside the repository runs **locally with zero cloud accounts**. Use 
 
 ## 1. Local Development Prerequisites (Optional Tweaks)
 
-* [ ] **Install the Firestore Emulator** (if not already installed):
+* [x] **Install the Firestore Emulator** (if not already installed):
   ```powershell
   gcloud components install cloud-firestore-emulator --quiet
   ```
@@ -27,7 +27,7 @@ Everything inside the repository runs **locally with zero cloud accounts**. Use 
   git remote add origin git@github.com:basil-dsouza/grocerly.git
   git push -u origin main
   ```
-* [ ] After completing Sections 3–6 below, add these **Repository Secrets** under **Settings → Secrets and variables → Actions**:
+* [x] After completing Sections 3–6 below, add these **Repository Secrets** under **Settings → Secrets and variables → Actions**:
 
   | Secret Name | Where to Get It |
   | --- | --- |
@@ -45,13 +45,13 @@ Everything inside the repository runs **locally with zero cloud accounts**. Use 
 
 ## 3. Google Cloud Project & Always-Free Tier Setup
 
-* [ ] **Create a GCP project:**
+* [x] **Create a GCP project:**
   ```bash
   gcloud projects create <PROJECT_ID> --name="Grocerly"
   gcloud config set project <PROJECT_ID>
   ```
-* [ ] **Link a Billing Account** (required even for the always-free tier) and immediately set a **Budget Alert** at **\$1** and **\$5**/month in **Billing → Budgets & alerts** so there are never surprises.
-* [ ] **Enable required APIs:**
+* [x] **Link a Billing Account** (required even for the always-free tier) and immediately set a **Budget Alert** at **\$1** and **\$5**/month in **Billing → Budgets & alerts** so there are never surprises.
+* [x] **Enable required APIs:**
   ```bash
   gcloud services enable \
     appengine.googleapis.com \
@@ -60,11 +60,11 @@ Everything inside the repository runs **locally with zero cloud accounts**. Use 
     artifactregistry.googleapis.com \
     iamcredentials.googleapis.com
   ```
-* [ ] **Initialize App Engine** in a permanent always-free region (cannot be changed later — e.g., `us-central` or `australia-southeast1` / closest free region):
+* [x] **Initialize App Engine** in a permanent always-free region (cannot be changed later — e.g., `us-central` or `australia-southeast1` / closest free region):
   ```bash
   gcloud app create --region=<REGION>
   ```
-* [ ] **Create Cloud Firestore `(default)` database in Native Mode** in the **same region** as App Engine:
+* [x] **Create Cloud Firestore `(default)` database in Native Mode** in the **same region** as App Engine:
   ```bash
   gcloud firestore databases create \
     --database="(default)" \
@@ -110,11 +110,11 @@ App Engine builds container images into Artifact Registry (`gae-standard` / `app
 
 ## 5. Google OAuth2 Credentials
 
-* [ ] Open **APIs & Services → OAuth consent screen** in GCP Console.
+* [x] Open **APIs & Services → OAuth consent screen** in GCP Console.
   * User Type: **External** (or Internal if using Google Workspace).
   * App name: **Grocerly**.
   * Publishing status: **Testing** — add the 3–4 household Gmail addresses under **Test users** (keeps setup simple without Google app verification).
-* [ ] Open **APIs & Services → Credentials → Create Credentials → OAuth client ID**:
+* [x] Open **APIs & Services → Credentials → Create Credentials → OAuth client ID**:
   * Application type: **Web application**
   * Authorized JavaScript origins:
     * `https://<PROJECT_ID>.appspot.com`
@@ -122,18 +122,18 @@ App Engine builds container images into Artifact Registry (`gae-standard` / `app
   * Authorized redirect URIs:
     * `https://<PROJECT_ID>.appspot.com/login/oauth2/code/google`
     * `http://localhost:8080/login/oauth2/code/google` *(optional)*
-* [ ] Copy **Client ID** and **Client Secret** into GitHub Secrets (`GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`).
+* [x] Copy **Client ID** and **Client Secret** into GitHub Secrets (`GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`).
 
 ---
 
 ## 6. Keyless GitHub Actions CI/CD (Workload Identity Federation)
 
-* [ ] Create a deployer service account:
+* [x] Create a deployer service account:
   ```bash
   gcloud iam service-accounts create github-deployer \
     --display-name="GitHub Actions App Engine Deployer"
   ```
-* [ ] Grant minimal deployment roles:
+* [x] Grant minimal deployment roles:
   ```bash
   for ROLE in \
     roles/appengine.deployer \
@@ -147,7 +147,7 @@ App Engine builds container images into Artifact Registry (`gae-standard` / `app
       --role="$ROLE"
   done
   ```
-* [ ] Create a Workload Identity Pool and GitHub OIDC Provider:
+* [x] Create a Workload Identity Pool and GitHub OIDC Provider:
   ```bash
   PROJECT_NUMBER=$(gcloud projects describe <PROJECT_ID> --format="value(projectNumber)")
 
@@ -168,7 +168,7 @@ App Engine builds container images into Artifact Registry (`gae-standard` / `app
     --role="roles/iam.workloadIdentityUser" \
     --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github-pool/attribute.repository/basil-dsouza/grocerly"
   ```
-* [ ] Store these in GitHub Secrets:
+* [x] Store these in GitHub Secrets:
   * `GCP_WORKLOAD_IDENTITY_PROVIDER`: `projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github-pool/providers/github-provider`
   * `GCP_SERVICE_ACCOUNT`: `github-deployer@<PROJECT_ID>.iam.gserviceaccount.com`
 
@@ -184,3 +184,10 @@ The GitHub Actions workflow generates/injects `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_
   3. Confirm `/api/dev/personas` returns `401` or `404` (never `200`) in production.
   4. Sign in with your Google account, create a household, refresh, and confirm your session persists via the `GROCERLY_SESSION` HTTP-only cookie.
   5. Confirm in **App Engine → Instances** that instance class is `F2` with `min_instances: 0` and `max_instances: 1`.
+
+---
+
+## 8. Later / Production Polish
+
+* [ ] Complete Google Auth Platform branding (app logo, homepage/privacy links if desired) and switch OAuth Publishing status from **Testing** to **In production (Published)**.
+* [ ] Map custom domain under **App Engine → Settings → Custom domains** (and add the base domain to Google Auth Platform **Authorized domains**).

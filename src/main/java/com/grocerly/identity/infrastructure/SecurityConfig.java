@@ -21,6 +21,7 @@ public class SecurityConfig {
             HttpSecurity http,
             JwtTokenService jwtTokenService,
             OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler,
+            CookieOAuth2AuthorizationRequestRepository authorizationRequestRepository,
             ObjectProvider<LocalDevFilterHook> localDevFilterProvider
     ) throws Exception {
         http
@@ -70,6 +71,7 @@ public class SecurityConfig {
                 )
                 .oauth2Login(oauth -> oauth
                         .loginPage("/login")
+                        .authorizationEndpoint(ae -> ae.authorizationRequestRepository(authorizationRequestRepository))
                         .successHandler(oAuth2LoginSuccessHandler)
                 )
                 .addFilterBefore(new JwtCookieAuthFilter(jwtTokenService), UsernamePasswordAuthenticationFilter.class);

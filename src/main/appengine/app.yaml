@@ -10,8 +10,8 @@ automatic_scaling:
 entrypoint: java -Xmx512m -XX:+UseSerialGC -jar grocerly.jar
 
 # Required environment variables (injected at deploy time by GitHub Actions — never commit secrets):
-#   GOOGLE_CLOUD_PROJECT
 #   GOOGLE_OAUTH_CLIENT_ID
 #   GOOGLE_OAUTH_CLIENT_SECRET
 #   JWT_SIGNING_SECRET
 #   JWT_COOKIE_SECURE=true
+# Note: GOOGLE_CLOUD_PROJECT is injected automatically by App Engine Standard and must not be set here.
