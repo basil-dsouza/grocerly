@@ -21,4 +21,3 @@ frontend/test-results/
 .vscode/
 *.log
 hs_err_pid*
-cleanup-policy.json

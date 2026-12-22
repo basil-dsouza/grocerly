@@ -18,6 +18,9 @@ spring:
               - profile
 
 management:
+  health:
+    diskspace:
+      enabled: false
   endpoints:
     web:
       exposure:

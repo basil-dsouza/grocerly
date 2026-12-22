@@ -79,7 +79,7 @@ Everything inside the repository runs **locally with zero cloud accounts**. Use 
 
 App Engine builds container images into Artifact Registry (`gae-standard` / `app-engine-tmp` repository). Without a cleanup policy, stale deployment images accumulate past the free storage limit.
 
-* [ ] Create `cleanup-policy.json`:
+* [x] Create `src/main/appengine/cleanup-policy.json` (version-controlled alongside `app.yaml`):
   ```json
   [
     {
@@ -90,7 +90,7 @@ App Engine builds container images into Artifact Registry (`gae-standard` / `app
       }
     },
     {
-      "name": "delete-old-untagged",
+      "name": "delete-old-versions",
       "action": { "type": "Delete" },
       "condition": {
         "tagState": "ANY",
@@ -99,11 +99,11 @@ App Engine builds container images into Artifact Registry (`gae-standard` / `app
     }
   ]
   ```
-* [ ] Apply the policy after your first App Engine deployment (once the repository exists — check name with `gcloud artifacts repositories list`):
+* [x] Apply the policy after your first App Engine deployment (once the repository exists — check name with `gcloud artifacts repositories list`):
   ```bash
-  gcloud artifacts repositories set-cleanup-policies <REPO_NAME> \
-    --location=<REGION> \
-    --policy=cleanup-policy.json
+  gcloud artifacts repositories set-cleanup-policies gae-standard \
+    --location=us-central1 \
+    --policy=src/main/appengine/cleanup-policy.json
   ```
 
 ---
